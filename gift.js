@@ -119,19 +119,20 @@ function renderBook(){
 }
 function calendar(){
  const start=Date.parse(gift.start),end=Date.parse(gift.sent),day=86400000,entries=[];
- const add=(t,label)=>entries.push({t,label});
+ const add=(t,label,needsPhoto=false)=>entries.push({t,label,needsPhoto});
  add(start,'在一起的第 1 天');
- for(let n=100;start+day*(n-1)<=end;n+=100)add(start+(n-1)*day,'第 '+n+' 天');
+ for(let n=100;start+day*(n-1)<=end;n+=100)add(start+(n-1)*day,'第 '+n+' 天',true);
  for(let k=1;;k++){const d=new Date(start);d.setUTCFullYear(d.getUTCFullYear()+k);if(+d>end)break;add(+d,k+' 周年')}
  add(end,'圣诞节 · 第 '+dayNumber(gift.sent)+' 天');
- entries.sort((a,b)=>a.t-b.t).forEach(({t,label})=>{
-  const box=make('div');box.append(make('time','',stampDate(new Date(t).toISOString().slice(0,10))),make('b','',label));
+ entries.sort((a,b)=>a.t-b.t).forEach(({t,label,needsPhoto})=>{
   const matches=[];
   gift.events.forEach((e,id)=>{
    let best=Infinity,f=0;
    e.list.forEach((p,j)=>{const diff=Math.abs(Date.parse(p.date)-t)/day;if(diff<best){best=diff;f=j}});
    if(best<=3)matches.push({id,best,f});
   });
+  if(needsPhoto&&!matches.length)return;
+  const box=make('div');box.append(make('time','',stampDate(new Date(t).toISOString().slice(0,10))),make('b','',label));
   matches.sort((a,b)=>a.best-b.best);
   matches.filter(m=>m.best===matches[0].best).forEach(({id,f,best})=>{
    const e=gift.events[id],p=e.list[f],jump=make('button');
