@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07192f">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>圣诞来信 · 北极邮局</title>
+<meta name="description" content="小狗邮差穿过雪夜，送来一封只属于你的圣诞来信。">
+<link rel="preload" href="./art/cover.webp" as="image">
+<link rel="preload" href="./art/vibes.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./style.css">
+<script defer src="./mail.js"></script><script defer src="./gift.js"></script>
+</head>
+<body>
+<svg aria-hidden="true" class="defs" xmlns="http://www.w3.org/2000/svg">
+<symbol id="mail" viewBox="0 0 28 22"><rect x="1" y="2" width="26" height="18" rx="2"/><path d="m2 4 12 9L26 4M2 19l8-9m16 9-8-9"/></symbol>
+<symbol id="music" viewBox="0 0 24 24"><path d="M9 17V6l11-3v11M9 10l11-3"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="17" cy="14.5" rx="3" ry="2.5"/></symbol>
+<symbol id="back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+<symbol id="spark" viewBox="0 0 30 30"><path stroke="none" fill="currentColor" d="M15 0Q16 14 27 15Q16 16 15 30Q14 16 3 15Q14 14 15 0"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path d="M3 12h18m-7-7 7 7-7 7"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+</svg>
+<div class="outside" aria-hidden="true"></div>
+<main id="stage">
+<div id="cover">
+<div class="painting"></div>
+<div class="headline">
+<h1><span>Merry</span><span>Christmas</span></h1>
+<svg class="spark s1"><use href="#spark"/></svg><svg class="spark s2"><use href="#spark"/></svg><svg class="spark s3"><use href="#spark"/></svg>
+</div>
+<p id="address" class="ruled">你有一封圣诞来信</p>
+<div class="foot">
+<button class="action" id="open"><svg><use href="#mail"/></svg>拆开礼物<svg><use href="#next"/></svg></button>
+<p class="from" id="from">NORTH POLE　·　DEC 25</p>
+</div>
+</div>
+<section id="forest" hidden>
+<div class="painting"></div>
+<div class="lead"><h2 id="days"></h2><div id="range"></div></div>
+<div id="lights"></div>
+<div class="forestfoot">
+<div id="hint">轻触金色邮戳，翻开一段回忆</div>
+<div class="row"><button id="album"><svg><use href="#book"/></svg>时光邮册</button><button id="read"><svg><use href="#mail"/></svg><span id="readLabel">圣诞来信</span></button></div>
+</div>
+<button id="skip">跳过点灯</button>
+</section>
+<canvas id="snow" aria-hidden="true"></canvas>
+<div class="top">
+<div class="logo"><svg viewBox="0 0 60 28" aria-hidden="true"><use href="#mail" x="16" y="3" width="28" height="22"/><path d="M1 6h12M5 11h8M9 16h4M59 6H47m8 5h-8m4 5h-4"/></svg><span>北极邮局<small>NORTH POLE POST</small></span></div>
+<button class="circle" id="home" hidden aria-label="返回封面"><svg><use href="#back"/></svg></button>
+<button class="circle" id="audio" aria-label="开启音乐" aria-pressed="false"><svg><use href="#music"/></svg></button>
+</div>
+<aside id="dialog" role="dialog" aria-modal="true" aria-label="圣诞邮局" hidden>
+<div id="paper">
+<header><span id="heading"></span><button class="close" aria-label="关闭"><svg><use href="#x"/></svg></button></header>
+<div class="scroll">
+<section id="index" hidden><h2>时光邮册</h2><p class="deck">六枚邮票，寄回六个日子</p><div id="grid"></div><button id="random" class="ink">随手抽一枚 <span>✧</span></button></section>
+<article id="memory" hidden>
+<div class="picture"><div id="print" class="stamp"></div><div class="mark">NOËL<br><b>✶</b><br>POST</div></div>
+<div class="meta" id="meta"></div><h2 id="title"></h2><p id="caption"></p>
+<div class="pager"><button id="prev" aria-label="上一枚"><svg><use href="#back"/></svg></button><button id="all">全部邮票</button><button id="nextBtn" aria-label="下一枚"><svg><use href="#next"/></svg></button></div>
+</article>
+<article id="letter" hidden><h2>Dear <span id="recipient"></span>,</h2><div id="paragraphs"></div><div id="signature"></div><button id="kiss" class="ink">收下这封信　♡</button></article>
+<section id="missing" hidden><h2>信封还没打开</h2><p>请从聊天里重新打开完整的礼物链接，记得保留 # 和后面的部分。也可以把完整链接粘贴到这里。</p><input aria-label="礼物链接" type="password" placeholder="粘贴完整链接" autocomplete="off"><p id="error" role="status"></p><button id="unlock" class="ink">打开信封</button></section>
+</div></div>
+</aside>
+<div id="ending" hidden><div class="fin"><div class="hand">Merry Christmas</div><p id="love"></p><button id="again">再逛逛圣诞树</button></div></div>
+</main>
+</body></html>
