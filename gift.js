@@ -15,12 +15,12 @@ async function loadGift(link){
   const key=await crypto.subtle.importKey('raw',from64(keyString),'AES-GCM',false,['decrypt']);
   const data=from64(window.parcel);
   const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12)},key,data.subarray(12));
-  gift=JSON.parse(new TextDecoder().decode(clear));
+  albumKey=key;gift=JSON.parse(new TextDecoder().decode(clear));
   txt('address',gift.to+'，你有一封圣诞来信');
   txt('from',gift.from+' 寄于　'+stampDate(gift.sent));
   txt('range',stampDate(gift.start)+'　—　'+stampDate(gift.sent));
   txt('readLabel','给'+gift.to+'的信');
-  txt('love',gift.to+'，圣诞快乐。\n下一张照片，等我们一起拍。');
+  txt('love',gift.to+'，你有一棵小小的树。\n我有一棵树，挂满了你。');
   const num=document.createElement('b');num.textContent=dayNumber(gift.sent);
   $('days').replaceChildren('在一起的第',num,'天');
   txt('recipient',gift.to);
@@ -31,51 +31,179 @@ async function loadGift(link){
 }
 let loading=loadGift(location.hash);
 const coordinates=[[54.6,31.3],[34,42.9],[63.4,47.5],[35.8,52.6],[24.1,66.2],[81,67.6]];
-function pic(el,i){el.style.backgroundPosition=(i%3*50)+'% '+(Math.floor(i/3)*100)+'%'}
+// Only ciphertext is fetched. The decrypted blob URLs exist for this browsing session.
+let albumKey;
+const photos=new Map(),inflight=new Map(),stale=new WeakMap();
+const promiseFor=async id=>{
+ if(photos.has(id)){let url=photos.get(id);photos.delete(id);photos.set(id,url);return url}
+ if(inflight.has(id))return inflight.get(id);
+ const task=(async()=>{
+  const ctrl=new AbortController(),limit=setTimeout(()=>ctrl.abort(),22000);
+  try{
+   const r=await fetch('./parcels/'+id+'.bin',{signal:ctrl.signal,credentials:'omit'});
+   if(!r.ok)throw Error('load failed');
+   const bytes=new Uint8Array(await r.arrayBuffer());
+   const result=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12)},albumKey,bytes.subarray(12));
+   const url=URL.createObjectURL(new Blob([result],{type:'image/webp'}));photos.set(id,url);
+   if(photos.size>54){const inUse=new Set([...document.images].map(img=>img.getAttribute('src')));
+    for(const [old,value] of photos)if(!inUse.has(value)&&photos.size>54){URL.revokeObjectURL(value);photos.delete(old)}}
+   return url;
+  }finally{clearTimeout(limit);inflight.delete(id)}
+ })();inflight.set(id,task);return task;
+};
+function paint(img,p,big=false){
+ const token={};stale.set(img,token);delete img.dataset.fail;
+ if(!big||img.dataset.photo!==p.small){img.removeAttribute('src');img.dataset.photo=p.small}
+ const current=()=>stale.get(img)===token&&img.isConnected;
+ if(big&&!photos.has(p.large)){
+  promiseFor(p.small).then(url=>{if(current()&&!img.getAttribute('src'))img.src=url}).catch(()=>{});
+ }
+ promiseFor(big?p.large:p.small).then(url=>{if(current())img.src=url}).catch(()=>{if(current())img.dataset.fail='1'})
+}
+const lazy=new IntersectionObserver(entries=>entries.forEach(({target,isIntersecting})=>{
+ if(!isIntersecting)return;
+ lazy.unobserve(target);paint(target,target.item)
+}),{root:qs('.scroll'),rootMargin:'180px 80px'});
+function make(tag,cls='',text=''){
+ const a=document.createElement(tag);if(cls)a.className=cls;a.textContent=text;return a
+}
+function thumb(p){
+ const img=make('img');img.alt='';img.item=p;lazy.observe(img);return img
+}
+function numPhotos(){return gift.events.reduce((n,e)=>n+e.list.length,0)}
+let filter='全部',scrollPos=0,frame=0,bag=[],visibleIds=[],returnToBook=false;
 function build(){
  $('lights').replaceChildren();$('grid').replaceChildren();
- gift.memories.forEach(([date,title],i)=>{
-  const btn=document.createElement('button'),number=document.createElement('span');
-  btn.className='bauble';number.textContent=i+1;btn.append(number);
-  btn.style.cssText='left:'+coordinates[i][0]+'%;top:'+coordinates[i][1]+'%;--delay:-'+i*.46+'s';
-  btn.setAttribute('aria-label',title);btn.onclick=()=>memory(i);$('lights').append(btn);
-  const card=document.createElement('button'),tile=document.createElement('span');
-  tile.className='stamp';pic(tile,i);card.append(tile,stampDate(date));card.setAttribute('aria-label',title);
-  card.onclick=()=>memory(i);$('grid').append(card)
+ gift.features.forEach((id,i)=>{
+  const btn=make('button','bauble'),number=make('span','',i+1);
+  btn.append(number);btn.style.cssText='left:'+coordinates[i][0]+'%;top:'+coordinates[i][1]+'%;--delay:-'+i*.46+'s';
+  btn.setAttribute('aria-label',gift.events[id].title);btn.onclick=()=>{returnToBook=false;memory(id)};$('lights').append(btn)
  });
- let star=document.createElement('button');star.id='star';star.setAttribute('aria-label','再点亮一次圣诞树');star.onclick=illuminate;$('lights').append(star)
+ const star=make('button');star.id='star';star.setAttribute('aria-label','再点亮一次圣诞树');star.onclick=illuminate;$('lights').append(star);
+ qs('.deck').textContent=gift.events.length+' 封回忆 · '+numPhotos()+' 张照片';
+ $('years').replaceChildren();
+ const years=[...new Set(gift.events.filter(e=>e.date).map(e=>e.date.slice(0,4)))].sort();
+ for(const label of ['全部',...years,'番外','纪念日']){
+  const b=make('button','',label);b.onclick=()=>{filter=label;scrollPos=0;renderBook()};$('years').append(b);
+ }
 }
 function panel(id,label){
  if(!openPanel)prevFocus=document.activeElement;
  openPanel=id;show('dialog');
  for(const el of ['index','memory','letter','missing'])show(el,el===id);
+ show('all',id==='memory');
  txt('heading',label);qs('.scroll').scrollTop=0;qs('.close').focus({preventScroll:true});
  $('forest').inert=$('cover').inert=qs('.top').inert=true;
 }
 function closePanel(){
+ if(openPanel==='index')scrollPos=qs('.scroll').scrollTop;
  show('dialog',false);openPanel='';$('forest').inert=$('cover').inert=qs('.top').inert=false;
  if(prevFocus?.isConnected)prevFocus.focus({preventScroll:true});
 }
-function memory(i){
- const count=gift.memories.length;
- active=(i+count)%count;
- const [date,title,caption]=gift.memories[active];
- const yearDiff=Number(date.slice(0,4))-Number(gift.start.slice(0,4));
- const day=date.length===10?dayNumber(date):null;
- const mark=day?(date.slice(5)===gift.start.slice(5)&&yearDiff>0?yearDiff+' 周年':'第 '+day+' 天'):'旅行来信';
- txt('meta',stampDate(date)+'　·　'+mark);txt('title',title);txt('caption',caption);
- seen.add(active);$('lights').children[active].classList.add('seen');
- txt('hint',seen.size===count?'六枚邮票，全部签收了 ♡':'已收集 '+seen.size+' / '+count+' 枚邮票');
- pic($('print'),active);panel('memory','MEMORIES　/　'+pad(active+1)+' — '+pad(count));chime(76+active*.5);
- if(!reduced)$('memory').animate([{opacity:.35,transform:'translateX(6px)'},{opacity:1,transform:'none'}],{duration:240});
+function renderBook(){
+ const time=filter==='纪念日';
+ [...$('years').children].forEach(b=>{b.classList.toggle('selected',b.textContent===filter);b.setAttribute('aria-pressed',String(b.textContent===filter))});
+ show('grid',!time);show('timeline',time);$('grid').replaceChildren();$('timeline').replaceChildren();visibleIds=[];
+ if(time)calendar();
+ else gift.events.forEach((event,i)=>{
+  if(filter!=='全部'&&(filter==='番外'?!!event.date:!event.date.startsWith(filter)))return;
+  visibleIds.push(i);
+  const item=make('button'),cover=make('span','tile'),p=event.list[event.cover];
+  const image=thumb(p);
+  if(p.w/p.h>1.5)image.style.objectPosition='left center';
+  cover.append(image,make('b','',event.list.length+' 张'));
+  item.append(cover,make('strong','',event.title),make('small','',event.date?stampDate(event.date):'番外 · '+pad(i-gift.events.findIndex(e=>!e.date)+1)));
+  item.onclick=()=>memory(i);$('grid').append(item);
+ });
+ qs('.scroll').scrollTop=scrollPos;
 }
-function index(){panel('index','NORTH POLE　/　POSTAGE')}
+function calendar(){
+ const start=Date.parse(gift.start),end=Date.parse(gift.sent),day=86400000,entries=[];
+ const add=(t,label)=>entries.push({t,label});
+ add(start,'在一起的第 1 天');
+ for(let n=100;start+day*(n-1)<=end;n+=100)add(start+(n-1)*day,'第 '+n+' 天');
+ for(let k=1;;k++){const d=new Date(start);d.setUTCFullYear(d.getUTCFullYear()+k);if(+d>end)break;add(+d,k+' 周年')}
+ add(end,'圣诞节 · 第 '+dayNumber(gift.sent)+' 天');
+ entries.sort((a,b)=>a.t-b.t).forEach(({t,label})=>{
+  const box=make('div');box.append(make('time','',stampDate(new Date(t).toISOString().slice(0,10))),make('b','',label));
+  const matches=[];
+  gift.events.forEach((e,id)=>{
+   let best=Infinity,f=0;
+   e.list.forEach((p,j)=>{const diff=Math.abs(Date.parse(p.date)-t)/day;if(diff<best){best=diff;f=j}});
+   if(best<=3)matches.push({id,best,f});
+  });
+  matches.sort((a,b)=>a.best-b.best);
+  matches.filter(m=>m.best===matches[0].best).forEach(({id,f,best})=>{
+   const e=gift.events[id],p=e.list[f],jump=make('button');
+   const gap=Date.parse(p.date)>t?'后':'前';
+   jump.append(thumb(e.list[e.cover].date===p.date?e.list[e.cover]:p),make('span','',e.title+'\n'+(best?stampDate(p.date)+' · '+best+' 天'+gap:'这一天')),make('i','','›'));
+   jump.onclick=()=>memory(id,f);box.append(jump)
+  });
+  if(t===end){const b=make('button');b.append(thumb(gift.surprise),make('span','','打开圣诞来信'),make('i','','›'));b.onclick=letter;box.append(b)}
+  else if(!matches.length){
+   const next=entries.find(e=>e.t>t&&!e.label.startsWith('第'));
+   if(next)box.append(make('small','', '再过 '+Math.round((next.t-t)/day)+' 天，就是我们的'+next.label.split(' · ')[0]+'。'));
+  }
+  $('timeline').append(box)
+ })
+}
+function memory(i,at=0){
+ if(openPanel==='index'){scrollPos=qs('.scroll').scrollTop;returnToBook=true}
+ const total=gift.events.length;
+ active=(i+total)%total;
+ const event=gift.events[active];
+ const slot=gift.features.indexOf(active);
+ if(slot!==-1){
+  seen.add(slot);$('lights').children[slot].classList.add('seen');
+  txt('hint',seen.size===gift.features.length?'六枚邮票，全部签收了 ♡':'已收集 '+seen.size+' / '+gift.features.length+' 枚邮票')
+ }
+ txt('title',event.title);txt('desc',event.description);
+ panel('memory','');chime(76+active%6*.5);
+ $('strip').replaceChildren();show('strip',event.list.length>1);
+ if(event.list.length>1)event.list.forEach((p,j)=>{
+  const b=make('button');b.append(thumb(p));b.setAttribute('aria-label','第 '+(j+1)+' 张');b.onclick=()=>setFrame(j);$('strip').append(b)
+ });
+ setFrame(at);
+ if(!reduced)$('memory').animate([{opacity:.35,transform:'translateX(6px)'},{opacity:1,transform:'none'}],{duration:220})
+}
+function setFrame(n){
+ const event=gift.events[active],list=event.list;
+ frame=(n+list.length)%list.length;
+ const p=list[frame],date=p.date;
+ const y=date?Number(date.slice(0,4))-Number(gift.start.slice(0,4)):0;
+ const day=date?dayNumber(date):null;
+ const badge=day?(date.slice(5)===gift.start.slice(5)&&y>0?y+' 周年 · 第 '+day+' 天':'第 '+day+' 天'+((day-1)%100===0&&day>1?' · 满 '+(day-1)+' 天':'')):'';
+ const dateLine=date?stampDate(date)+'　·　'+badge:event.date?stampDate(event.date)+'　·　旅行手记':'番外　·　'+gift.to+'的日常';
+ txt('meta',dateLine);txt('fullDate',dateLine);txt('caption',p.caption);
+ const pos=pad(frame+1)+' / '+pad(list.length);
+ txt('heading','PHOTO　'+pos);txt('count',pos);
+ const one=list.length===1;
+ txt('continue',active===gift.events.length-1?'打开圣诞信 ♡':'下一封回忆 ›');
+ for(const b of ['prev','nextBtn','newer','older'])$(b).style.visibility=one?'hidden':'';
+ show('find',active===gift.mirror);
+ $('photo').style.setProperty('--pr',p.w+'/'+p.h);
+ $('photo').style.setProperty('--pw',Math.round(Math.min(.79*$('stage').clientWidth,.36*p.w/p.h*$('stage').clientHeight))+'px');
+ $('photo').alt=event.title+' '+pos;
+ paint($('photo'),p,true);
+ const strip=$('strip');
+ if(!one){
+  [...strip.children].forEach((b,j)=>b.classList.toggle('chosen',j===frame));
+  const b=strip.children[frame];
+  strip.scrollLeft+=b.getBoundingClientRect().left-strip.getBoundingClientRect().left-(strip.clientWidth-b.offsetWidth)/2
+ }
+ if(!$('full').hidden)fullPhoto();
+}
+function step(d){setFrame(frame+d)}
+function index(){
+ if(openPanel==='memory'&&!returnToBook){filter='全部';scrollPos=0}
+ panel('index','NORTH POLE　/　POSTAGE');renderBook()
+}
 function letter(){panel('letter','CHRISTMAS　/　'+stampDate(gift.sent));chime(81)}
 button('album',index);button('all',index);button('read',letter);
-button('prev',()=>memory(active-1));button('nextBtn',()=>memory(active+1));
-let bag=[];
+button('prev',()=>step(-1));button('nextBtn',()=>step(1));
+button('continue',()=>active===gift.events.length-1?letter():memory(active+1));
 button('random',()=>{
- if(!bag.length)bag=gift.memories.map((_,i)=>i);
+ if(!bag.length)bag=gift.events.map((_,i)=>i);
  let i=Math.floor(Math.random()*bag.length);
  if(bag[i]===active&&bag.length>1)i=(i+1)%bag.length;
  memory(bag.splice(i,1)[0])
@@ -83,16 +211,63 @@ button('random',()=>{
 qs('.close').onclick=closePanel;
 $('dialog').onclick=e=>{if(e.target===$('dialog'))closePanel()};
 let touch;
-$('memory').addEventListener('touchstart',e=>{touch=e.touches[0]},{passive:true});
+$('memory').addEventListener('touchstart',e=>{touch=e.target.closest('#strip')||e.touches.length!==1?null:e.touches[0]},{passive:true});
 $('memory').addEventListener('touchend',e=>{
  if(!touch)return;
  const dx=e.changedTouches[0].clientX-touch.clientX,dy=e.changedTouches[0].clientY-touch.clientY;
- if(Math.abs(dx)>46&&Math.abs(dx)>1.5*Math.abs(dy))memory(active+(dx<0?1:-1));touch=null;
+ if(Math.abs(dx)>46&&Math.abs(dx)>1.5*Math.abs(dy))step(dx<0?1:-1);touch=null;
 },{passive:true});
+let scale=1,dx=0,dy=0;
+const surface=$('surface'),points=new Map();
+function zoomTo(k,x=0,y=0){
+ scale=Math.min(6,Math.max(1,k));
+ const p=gift.events[active].list[frame],w=surface.clientWidth,h=surface.clientHeight;
+ const fit=Math.min(w/p.w,h/p.h),mx=Math.max(0,(p.w*fit*scale-w)/2),my=Math.max(0,(p.h*fit*scale-h)/2);
+ dx=Math.min(mx,Math.max(-mx,x));dy=Math.min(my,Math.max(-my,y));
+ $('enlarged').style.transform='translate('+dx+'px,'+dy+'px) scale('+scale+')';txt('zoom',scale>1?'1×':'2×')
+}
+function fullPhoto(mirror=false){
+ const p=gift.events[active].list[frame];
+ show('full');$('dialog').inert=true;$('shrink').focus({preventScroll:true});
+ paint($('enlarged'),p,true);
+ if(mirror){
+  const fit=Math.min(surface.clientWidth/p.w,surface.clientHeight/p.h);
+  const [x,y]=[[.523,.325],[.525,.34],[.61,.32],[.601,.36]][frame]||[.56,.35];
+  zoomTo(5.6,(.5-x)*p.w*fit*5.6,(.5-y)*p.h*fit*5.6)
+ }else zoomTo(1)
+}
+function shrink(){show('full',false);$('dialog').inert=false;points.clear();$('print').focus({preventScroll:true})}
+button('print',()=>fullPhoto());button('find',()=>fullPhoto(true));
+button('shrink',shrink);button('older',()=>step(-1));button('newer',()=>step(1));
+button('zoom',()=>zoomTo(scale>1?1:2));
+let origin,dist=0,pinched=false,tapTime=0;
+const distance=()=>{const [a,b]=points.values();return Math.hypot(a.x-b.x,a.y-b.y)};
+surface.onpointerdown=e=>{
+ const p={x:e.clientX,y:e.clientY};surface.setPointerCapture(e.pointerId);points.set(e.pointerId,p);
+ if(points.size===1){origin=p;pinched=false}else{pinched=true;dist=distance()}
+};
+surface.onpointermove=e=>{
+ if(!points.has(e.pointerId))return;
+ const last=points.get(e.pointerId);points.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(points.size===2){const next=distance();if(dist>0)zoomTo(scale*next/dist,dx*next/dist,dy*next/dist);dist=next}
+ else if(scale>1)zoomTo(scale,dx+e.clientX-last.x,dy+e.clientY-last.y)
+};
+surface.onpointercancel=()=>points.clear();
+surface.onpointerup=e=>{
+ if(!points.delete(e.pointerId)||pinched)return;
+ const x=e.clientX-origin.x,y=e.clientY-origin.y;
+ if(scale===1&&Math.abs(x)>45&&Math.abs(x)>1.5*Math.abs(y))step(x<0?1:-1);
+ else if(Math.hypot(x,y)<8){
+  if($('enlarged').dataset.fail)fullPhoto();
+  else if(Date.now()-tapTime<320||e.pointerType==='mouse')zoomTo(scale>1?1:2);
+  tapTime=Date.now();
+ }
+};
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'){if(openPanel)closePanel();else if(view==='final')again();else if(opening)finish();else if(view==='tree')home()}
- if(openPanel==='memory'&&['ArrowLeft','ArrowRight'].includes(e.key))memory(active+(e.key==='ArrowLeft'?-1:1))
+ if(e.key==='Escape'){if(!$('full').hidden)shrink();else if(openPanel)closePanel();else if(view==='final')again();else if(opening)finish();else if(view==='tree')home()}
+ if(openPanel==='memory'&&['ArrowLeft','ArrowRight'].includes(e.key))step(e.key==='ArrowLeft'?-1:1)
 });
+
 let revealTimer,playTimer;
 function illuminate(){
  clearTimeout(playTimer);clearTimeout(revealTimer);
@@ -123,7 +298,7 @@ button('unlock',async()=>{
 });
 window.addEventListener('hashchange',()=>location.reload());
 button('kiss',()=>{
- closePanel();view='final';$('stage').classList.add('final');$('forest').inert=true;show('ending');startTime=performance.now();
+ closePanel();view='final';$('stage').classList.add('final');$('forest').inert=true;paint($('secret'),gift.surprise,true);show('ending');startTime=performance.now();
  [72,76,79,83,84].forEach((n,i)=>chime(n,i*.18));$('again').focus({preventScroll:true})
 });
 function again(){view='tree';$('stage').classList.remove('final');$('forest').inert=false;show('ending',false)}

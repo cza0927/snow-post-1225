@@ -10,8 +10,9 @@
 <meta name="description" content="小狗邮差穿过雪夜，送来一封只属于你的圣诞来信。">
 <link rel="preload" href="./art/cover.webp" as="image">
 <link rel="preload" href="./art/vibes.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./style.css">
-<script defer src="./mail.js"></script><script defer src="./gift.js"></script>
+<link rel="stylesheet" href="./style.css?v=2">
+<link rel="stylesheet" href="./album.css?v=2">
+<script defer src="./mail.js?v=2"></script><script defer src="./gift.js?v=2"></script>
 </head>
 <body>
 <svg aria-hidden="true" class="defs" xmlns="http://www.w3.org/2000/svg">
@@ -55,18 +56,28 @@
 </div>
 <aside id="dialog" role="dialog" aria-modal="true" aria-label="圣诞邮局" hidden>
 <div id="paper">
-<header><span id="heading"></span><button class="close" aria-label="关闭"><svg><use href="#x"/></svg></button></header>
+<header><button id="all" hidden><svg><use href="#back"/></svg> 邮册</button><span id="heading"></span><button class="close" aria-label="关闭"><svg><use href="#x"/></svg></button></header>
 <div class="scroll">
-<section id="index" hidden><h2>时光邮册</h2><p class="deck">六枚邮票，寄回六个日子</p><div id="grid"></div><button id="random" class="ink">随手抽一枚 <span>✧</span></button></section>
+<section id="index" hidden>
+<div class="bookhead"><div><h2>时光邮册</h2><p class="deck"></p></div><button id="random" class="ink">抽一封 ✧</button></div>
+<nav id="years" aria-label="按年份浏览"></nav><div id="grid"></div><div id="timeline" hidden></div>
+</section>
 <article id="memory" hidden>
-<div class="picture"><div id="print" class="stamp"></div><div class="mark">NOËL<br><b>✶</b><br>POST</div></div>
-<div class="meta" id="meta"></div><h2 id="title"></h2><p id="caption"></p>
-<div class="pager"><button id="prev" aria-label="上一枚"><svg><use href="#back"/></svg></button><button id="all">全部邮票</button><button id="nextBtn" aria-label="下一枚"><svg><use href="#next"/></svg></button></div>
+<h2 id="title"></h2><div id="desc"></div>
+<div id="frame"><button id="print" aria-label="全屏看照片"><img id="photo" alt=""><span class="glassIcon"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M6 10h8M10 6v8"/></svg></span></button></div>
+<div id="strip"></div><div class="meta" id="meta"></div><p id="caption"></p>
+<button id="find" hidden>✧ 放大镜子，找找我们</button>
+<div class="pager"><button id="prev" aria-label="上一张"><svg><use href="#back"/></svg></button><button id="continue"></button><button id="nextBtn" aria-label="下一张"><svg><use href="#next"/></svg></button></div>
 </article>
 <article id="letter" hidden><h2>Dear <span id="recipient"></span>,</h2><div id="paragraphs"></div><div id="signature"></div><button id="kiss" class="ink">收下这封信　♡</button></article>
 <section id="missing" hidden><h2>信封还没打开</h2><p>请从聊天里重新打开完整的礼物链接，记得保留 # 和后面的部分。也可以把完整链接粘贴到这里。</p><input aria-label="礼物链接" type="password" placeholder="粘贴完整链接" autocomplete="off"><p id="error" role="status"></p><button id="unlock" class="ink">打开信封</button></section>
 </div></div>
 </aside>
-<div id="ending" hidden><div class="fin"><div class="hand">Merry Christmas</div><p id="love"></p><button id="again">再逛逛圣诞树</button></div></div>
+<div id="ending" hidden><div class="fin"><div class="hand">Merry Christmas</div><div class="keepsake"><img id="secret" alt="圣诞树"><small>One more Christmas with you</small></div><p id="love"></p><button id="again">再逛逛圣诞树</button></div></div>
+<div id="full" hidden role="dialog" aria-modal="true" aria-label="大图模式">
+<div id="surface"><img id="enlarged" alt=""></div>
+<div class="fulltop"><button class="circle" id="shrink" aria-label="退出大图"><svg><use href="#x"/></svg></button><span id="count"></span><button id="zoom" class="circle">2×</button></div>
+<div class="fullbottom"><button id="older" aria-label="上一张"><svg><use href="#back"/></svg></button><span id="fullDate"></span><button id="newer" aria-label="下一张"><svg><use href="#next"/></svg></button></div>
+</div>
 </main>
 </body></html>
